@@ -1,0 +1,70 @@
+name: Windows Cloud PC - Create Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  make-cloud-pc:
+    name: Download ISO and publish release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Download Windows ISO from OneDrive
+        shell: powershell
+        env:
+          ONEDRIVE_URL: "https://1drv.ms/u/c/C4A515977F0F3239/Ea_G3npQArJFrCW-YKFDdy8B3JdcHAW9Mld-Jlw_iPKEpg"
+        run: |
+          $url = $env:ONEDRIVE_URL
+          $out = "windows.iso"
+          Write-Host "Downloading from: $url"
+          # Try to follow redirects and save file
+          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -MaximumRedirection 10
+          if (Test-Path $out) {
+            $size = (Get-Item $out).Length
+            Write-Host "Downloaded file: $out ($size bytes)"
+          } else {
+            Write-Error "Download failed — file not found."
+            exit 1
+          }
+
+      - name: Create GitHub release (auto)
+        id: create_release
+        uses: actions/create-release@v1
+        with:
+          tag_name: windows-cloudpc-${{ github.run_id }}
+          release_name: Windows Cloud PC ${{ github.run_id }}
+          body: Automated release with Windows ISO from OneDrive
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload release asset
+        uses: softprops/action-gh-release@v1
+        with:
+          files: windows.iso
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Print direct download URL
+        shell: powershell
+        run: |
+          $owner = "${{ github.repository_owner }}"
+          $repo  = "${{ github.event.repository.name }}"
+          $tag   = "windows-cloudpc-${{ github.run_id }}"
+          $token = "${{ secrets.GITHUB_TOKEN }}"
+          $rel = Invoke-RestMethod -Headers @{ Authorization = "token $token"; "User-Agent"="GitHub-Actions" } -Uri "https://api.github.com/repos/$owner/$repo/releases/tags/$tag"
+          $asset = $rel.assets | Where-Object { $_.name -eq "windows.iso" }
+          if ($asset) {
+            Write-Host "Direct download URL:"
+            Write-Host $asset.browser_download_url
+          } else {
+            Write-Error "Asset not found in release."
+            exit 1
+          }
