@@ -18,7 +18,7 @@ jobs:
       - name: Download Windows ISO from OneDrive
         shell: powershell
         env:
-          ONEDRIVE_URL: "https://1drv.ms/u/s!Aq1tZ1eP7V1VYk5fQ1tZ1eP7V1VYk5f?e=abcd1234&download=1"
+          ONEDRIVE_URL: "https://onedrive.live.com/download?cid=c4a515977f0f3239&resid=C4A515977F0F3239!s7adec6af025045b2ac25be60a143772f"
         run: |
           $url = $env:ONEDRIVE_URL
           $out = "windows.iso"
